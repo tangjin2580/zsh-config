@@ -39,6 +39,28 @@ plugins=(
     docker-compose          # Docker Compose 别名
 )
 
+# ==============================
+# Ghostty zsh 补全自动同步
+# Ghostty.app 内的补全文件属主是 macports，oh-my-zsh 的 compaudit 会拒绝加载；
+# 每次开 shell 检查内容，把「用户拥有的副本」放到 Homebrew site-functions。
+# 升级 Ghostty 后无需手动复制，新开终端即自动生效。
+# ==============================
+_ghostty_comp_src="/Applications/Ghostty.app/Contents/Resources/zsh/site-functions/_ghostty"
+_ghostty_comp_dst="${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh/site-functions/_ghostty"
+_ghostty_comp_ok=0
+if [[ -f "$_ghostty_comp_src" ]]; then
+    if [[ -f "$_ghostty_comp_dst" && ! -L "$_ghostty_comp_dst" ]] \
+        && cmp -s "$_ghostty_comp_src" "$_ghostty_comp_dst"; then
+        _ghostty_comp_ok=1
+    fi
+    if (( ! _ghostty_comp_ok )); then
+        # 先删掉可能存在的旧符号链接，避免 install 跟随链接覆盖 App 内文件
+        rm -f "$_ghostty_comp_dst"
+        install -m 644 "$_ghostty_comp_src" "$_ghostty_comp_dst" 2>/dev/null
+    fi
+fi
+unset _ghostty_comp_src _ghostty_comp_dst _ghostty_comp_ok
+
 source "$ZSH/oh-my-zsh.sh"
 
 # ==============================
