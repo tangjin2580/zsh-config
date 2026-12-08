@@ -75,7 +75,7 @@ export LSCOLORS=ExGxFxdaCxDaDahbadeche
 # 不再依赖 brew --prefix（brew 版已卸载，避免版本混乱）
 # ==============================
 if command -v oh-my-posh >/dev/null 2>&1; then
-    OMP_CONFIG="${OH_MY_POSH_CONFIG:-$HOME/.config/oh-my-posh/themes/atomic.omp.json}"
+    OMP_CONFIG="${OH_MY_POSH_CONFIG:-$HOME/.config/oh-my-posh/themes/catppuccin.omp.json}"
     if [[ -f "$OMP_CONFIG" ]]; then
         eval "$(oh-my-posh init zsh --config "$OMP_CONFIG")"
     fi
