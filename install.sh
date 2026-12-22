@@ -64,6 +64,16 @@ else
     fi
 fi
 
+# ── 1.5/6 安装 oh-my-zsh（跨平台，非交互）──────────────────
+echo ""
+echo "==> 安装 oh-my-zsh..."
+if [ ! -f "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
+    RUNZSH=no CHSH=no sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" || \
+        echo "    ⚠️ oh-my-zsh 安装失败，配置将跳过插件加载"
+else
+    echo "    oh-my-zsh 已安装"
+fi
+
 # ── 2/6 安装 oh-my-posh（官方 standalone，跨平台，独立于 brew）──
 echo ""
 echo "==> 2/6 安装 oh-my-posh（官方 standalone）..."
@@ -81,6 +91,25 @@ for t in "$DOTFILES"/oh-my-posh/*.omp.json; do
     ln -sf "$t" "$HOME/.config/oh-my-posh/themes/$(basename "$t")"
 done
 echo "    主题已就位: $HOME/.config/oh-my-posh/themes/"
+
+# ── 2.5/6 修复 Linux 上 thefuck（Ubuntu 24.04 系统包依赖已移除的 imp 模块）──
+if [ "$OS" = "Linux" ] && command -v thefuck >/dev/null 2>&1; then
+    if ! thefuck --alias >/dev/null 2>&1; then
+        echo ""
+        echo "==> 检测到系统 thefuck 不可用（Python 3.12 缺 imp），尝试 pip 修复..."
+        if command -v pipx >/dev/null 2>&1; then
+            pipx install --force thefuck 2>/dev/null || true
+        elif python3 -m pip --version >/dev/null 2>&1; then
+            mkdir -p "$HOME/.local/bin"
+            python3 -m pip install --user --break-system-packages --upgrade thefuck -q 2>/dev/null || true
+            # pip --user 装到 ~/.local/bin，优先于 /usr/bin
+            export PATH="$HOME/.local/bin:$PATH"
+        fi
+        command -v thefuck >/dev/null 2>&1 && thefuck --alias >/dev/null 2>&1 \
+            && echo "    thefuck 已修复" \
+            || echo "    ⚠️ thefuck 仍未修复，zsh 会自动跳过（不影响其它功能）"
+    fi
+fi
 
 # ── 3/6 创建配置软链接 ──────────────────────────────────────
 echo ""

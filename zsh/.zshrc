@@ -15,7 +15,20 @@ fi
 # fzf 模糊搜索（Ctrl+T 搜文件、Alt+C 跳目录）
 # ==============================
 if command -v fzf >/dev/null 2>&1; then
-    source <(fzf --zsh)
+    # fzf >= 0.48 支持 `fzf --zsh`；旧版（如 Ubuntu apt 的 0.44）回退到包内 key-bindings
+    if fzf --zsh >/dev/null 2>&1; then
+        source <(fzf --zsh)
+    else
+        for _fzf_kb in /usr/share/doc/fzf/examples/key-bindings.zsh \
+                       /usr/share/fzf/key-bindings.zsh \
+                       "${HOMEBREW_PREFIX:-}/share/fzf/key-bindings.zsh"; do
+            if [ -f "$_fzf_kb" ]; then
+                source "$_fzf_kb"
+                break
+            fi
+        done
+        unset _fzf_kb
+    fi
 fi
 
 # ==============================
@@ -68,7 +81,12 @@ if [[ "$(uname)" == "Darwin" ]]; then
     unset _ghostty_comp_src _ghostty_comp_dst _ghostty_comp_ok
 fi
 
-source "$ZSH/oh-my-zsh.sh"
+if [ -f "$ZSH/oh-my-zsh.sh" ]; then
+    source "$ZSH/oh-my-zsh.sh"
+else
+    # Linux 上可能未装 oh-my-zsh；跳过而非报错。装法见 README。
+    echo "⚠️ 未找到 oh-my-zsh ($ZSH)，部分插件不可用；可运行 sh -c \"\$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\"" >&2
+fi
 
 # ==============================
 # 基本设置
@@ -228,9 +246,17 @@ fi
 # ==============================
 # thefuck 命令纠错
 # ==============================
+# Ubuntu 24.04 的 thefuck 3.29 依赖已移除的 py3.12 `imp` 模块，加载会崩；
+# 先探测能否正常输出 alias，失败则跳过并提示，避免污染每次开终端。
 if command -v thefuck >/dev/null 2>&1; then
-    eval "$(thefuck --alias)"
-    eval "$(thefuck --alias FUCK)"
+    _tf_alias="$(thefuck --alias 2>/dev/null)"
+    if [[ -n "$_tf_alias" ]]; then
+        eval "$_tf_alias"
+        eval "$(thefuck --alias FUCK 2>/dev/null)"
+    else
+        echo "⚠️ thefuck 加载失败（Python 3.12 缺 imp 模块），已跳过；可 pip install thefuck 覆盖系统版" >&2
+    fi
+    unset _tf_alias
 fi
 
 # ==============================
