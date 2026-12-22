@@ -89,12 +89,19 @@ else
     echo "    oh-my-posh 已安装: $(oh-my-posh --version)"
 fi
 # 主题纳入 dotfiles 管理，部署到 standalone 默认读取位置（跨平台）
+# 注意：.zshrc 默认用的是 themes/if_tea.omp.json（在 themes/ 子目录），
+# 顶层 *.omp.json 只是少数自定义主题——两处都要软链，否则主题不生效。
 mkdir -p "$HOME/.config/oh-my-posh/themes"
-for t in "$DOTFILES"/oh-my-posh/*.omp.json; do
+THEME_COUNT=0
+for t in "$DOTFILES"/oh-my-posh/*.omp.json "$DOTFILES"/oh-my-posh/themes/*.omp.json; do
     [ -f "$t" ] || continue
     ln -sf "$t" "$HOME/.config/oh-my-posh/themes/$(basename "$t")"
+    THEME_COUNT=$((THEME_COUNT + 1))
 done
-echo "    主题已就位: $HOME/.config/oh-my-posh/themes/"
+echo "    主题已就位: $HOME/.config/oh-my-posh/themes/（$THEME_COUNT 个）"
+# 校验 .zshrc 引用的默认主题确实存在，缺失则明确告警（避免静默无主题）
+OMP_DEFAULT="${OH_MY_POSH_CONFIG:-$HOME/.config/oh-my-posh/themes/if_tea.omp.json}"
+[ -f "$OMP_DEFAULT" ] || echo "    ⚠️ 默认主题 $OMP_DEFAULT 不存在，检查仓库 oh-my-posh/themes/"
 
 # ── 2.5/6 修复 Linux 上 thefuck（Ubuntu 24.04 系统包依赖已移除的 imp 模块）──
 if [ "$OS" = "Linux" ] && command -v thefuck >/dev/null 2>&1; then
