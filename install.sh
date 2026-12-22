@@ -40,7 +40,7 @@ else
     # 只装 shell 体验真正用得上的包；GUI/大块头工具请按需自行安装。
     CORE="zsh fzf lsof curl wget git zsh-autosuggestions zsh-syntax-highlighting"
     # 注意：atuin 不在 Ubuntu 官方源，需单独用官方脚本安装（见下方提示）
-    EXTRA="tealdeer zoxide thefuck manpages-zh locales"
+    EXTRA="tealdeer zoxide thefuck manpages-zh locales python3-pip"
     NEED=""
     for pkg in $CORE $EXTRA; do
         if ! dpkg -l "$pkg" 2>/dev/null | grep -q '^ii'; then
@@ -96,18 +96,22 @@ echo "    主题已就位: $HOME/.config/oh-my-posh/themes/"
 if [ "$OS" = "Linux" ] && command -v thefuck >/dev/null 2>&1; then
     if ! thefuck --alias >/dev/null 2>&1; then
         echo ""
-        echo "==> 检测到系统 thefuck 不可用（Python 3.12 缺 imp），尝试 pip 修复..."
-        if command -v pipx >/dev/null 2>&1; then
-            pipx install --force thefuck 2>/dev/null || true
-        elif python3 -m pip --version >/dev/null 2>&1; then
+        echo "==> 检测到系统 thefuck 不可用（Python 3.12 缺 imp），尝试源码修复..."
+        # 关键坑：PyPI 最新 thefuck 3.29 仍依赖 imp，装了照样坏；
+        # 必须从 GitHub master（3.32+，已移除 imp）安装才可用。
+        if python3 -m pip --version >/dev/null 2>&1; then
             mkdir -p "$HOME/.local/bin"
-            python3 -m pip install --user --break-system-packages --upgrade thefuck -q 2>/dev/null || true
+            python3 -m pip install --user --break-system-packages --force-reinstall -q \
+                "git+https://github.com/nvbn/thefuck.git" 2>/dev/null || true
             # pip --user 装到 ~/.local/bin，优先于 /usr/bin
             export PATH="$HOME/.local/bin:$PATH"
         fi
-        command -v thefuck >/dev/null 2>&1 && thefuck --alias >/dev/null 2>&1 \
-            && echo "    thefuck 已修复" \
-            || echo "    ⚠️ thefuck 仍未修复，zsh 会自动跳过（不影响其它功能）"
+        if command -v thefuck >/dev/null 2>&1 && thefuck --alias >/dev/null 2>&1; then
+            echo "    ✅ thefuck 已修复: $($HOME/.local/bin/thefuck --version 2>&1)"
+        else
+            echo "    ⚠️ thefuck 仍未修复（zsh 会自动跳过，不影响其它功能）"
+            echo "       可手动：python3 -m pip install --user --break-system-packages --force-reinstall git+https://github.com/nvbn/thefuck.git"
+        fi
     fi
 fi
 
@@ -178,7 +182,30 @@ fi
 echo ""
 echo "==> 5/6 下载 tldr 页面缓存（中/英）..."
 if command -v tldr &>/dev/null; then
-    tldr --update || echo "    ⚠️ tldr 缓存下载失败，可稍后手动 tldr --update"
+    if tldr --update; then
+        echo "    tldr 缓存已更新"
+    else
+        # 坑：tealdeer 内置下载器在部分网络下下载 zip 不完整（ZIP 解压错误），
+        # 但 curl 下载同一个 zip 正常。兜底：手动 curl + 解压到 Pages dir。
+        echo "    ⚠️ tldr 内置下载失败，尝试 curl 手动填充缓存..."
+        PAGES_DIR="$(tldr --show-paths 2>/dev/null | sed -n 's/^Pages dir:[[:space:]]*//p')"
+        if [ -n "$PAGES_DIR" ]; then
+            TMP_ZIP="$(mktemp -d)/tldr-main.zip"
+            TMP_EXTRACT="$(dirname "$TMP_ZIP")/extract"
+            if curl -fsSL --max-time 180 -o "$TMP_ZIP" \
+                https://github.com/tldr-pages/tldr/archive/refs/heads/main.zip; then
+                mkdir -p "$PAGES_DIR" "$TMP_EXTRACT"
+                unzip -q -o "$TMP_ZIP" -d "$TMP_EXTRACT"
+                cp -r "$TMP_EXTRACT"/tldr-main/* "$PAGES_DIR/"
+                echo "    ✅ tldr 缓存已手动填充: $PAGES_DIR（$(find "$PAGES_DIR" -name '*.md' | wc -l | tr -d ' ') 页）"
+                rm -rf "$(dirname "$TMP_ZIP")"
+            else
+                echo "    ⚠️ 手动下载也失败，检查网络后重试 tldr --update"
+            fi
+        else
+            echo "    ⚠️ 无法定位 Pages dir，请手动运行 tldr --update"
+        fi
+    fi
 else
     echo "    ⚠️ 未找到 tldr，安装系统依赖后可运行 tldr --update"
 fi
