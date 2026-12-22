@@ -10,6 +10,10 @@
 
 set -e
 
+# pip --user / oh-my-posh 都装到 ~/.local/bin；非登录 shell 里它常不在 PATH，
+# 开头补上，避免每次重跑都误判"未安装"而重复安装。
+export PATH="$HOME/.local/bin:$PATH"
+
 # ── 定位仓库根目录 ──────────────────────────────────────────
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OS="$(uname)"
