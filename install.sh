@@ -186,7 +186,13 @@ fi
 echo ""
 echo "==> 5/6 下载 tldr 页面缓存（中/英）..."
 if command -v tldr &>/dev/null; then
-    if tldr --update; then
+    # 已有缓存就跳过更新：内置下载器在部分网络下必失败且会打印一大段 Error，
+    # 每次重跑 install.sh 都重下 19MB 纯属浪费。要强制更新就手动 tldr --update。
+    PAGES_DIR="$(tldr --show-paths 2>/dev/null | sed -n 's/^Pages dir:[[:space:]]*//p')"
+    if [ -n "$PAGES_DIR" ] && [ -d "$PAGES_DIR/pages" ] \
+        && find "$PAGES_DIR/pages" -name '*.md' 2>/dev/null | grep -q .; then
+        echo "    tldr 缓存已存在（$(find "$PAGES_DIR" -name '*.md' 2>/dev/null | wc -l | tr -d ' ') 页），跳过更新"
+    elif tldr --update 2>/dev/null; then
         echo "    tldr 缓存已更新"
     else
         # 坑：tealdeer 内置下载器在部分网络下下载 zip 不完整（ZIP 解压错误），
