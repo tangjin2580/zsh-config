@@ -39,7 +39,8 @@ else
     # ---- Linux: apt（不装 Homebrew，避免 portable-ruby 从 ghcr.io 下载失败）----
     # 只装 shell 体验真正用得上的包；GUI/大块头工具请按需自行安装。
     CORE="zsh fzf lsof curl wget git zsh-autosuggestions zsh-syntax-highlighting"
-    EXTRA="tealdeer zoxide thefuck atuin manpages-zh"
+    # 注意：atuin 不在 Ubuntu 官方源，需单独用官方脚本安装（见下方提示）
+    EXTRA="tealdeer zoxide thefuck manpages-zh"
     NEED=""
     for pkg in $CORE $EXTRA; do
         if ! dpkg -l "$pkg" 2>/dev/null | grep -q '^ii'; then
@@ -104,6 +105,9 @@ echo ""
 echo "==> 4/6 启动守护进程..."
 if command -v atuin &>/dev/null; then
     atuin daemon start 2>/dev/null || true
+elif [ "$OS" = "Linux" ]; then
+    echo "    ℹ️ atuin 不在 apt 源；如需历史同步，可手动安装："
+    echo "       curl -sS https://raw.githubusercontent.com/atuinsh/atuin/main/install.sh | bash"
 fi
 
 # ── 5/6 下载 tldr 页面缓存（中/英）──────────────────────────
