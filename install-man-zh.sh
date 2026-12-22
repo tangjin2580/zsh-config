@@ -23,15 +23,22 @@ OS="$(uname)"
 # ────────────────────────────────────────────────────────────
 if [[ "$OS" == "Linux" ]]; then
     ZH_DIR="/usr/share/man/zh_CN"
-    # 以 dpkg 是否安装 manpages-zh 为准（目录存在可能是系统自带其他语言页）
-    if ! dpkg -l manpages-zh 2>/dev/null | grep -q '^ii'; then
+    # 以 dpkg 安装状态 + zh_CN locale 为准（man 按 locale 语言选 zh_CN 子目录，
+    # 缺 zh_CN.UTF-8 时即便装了 manpages-zh 也只会显示英文）
+    if ! dpkg -l manpages-zh 2>/dev/null | grep -q '^ii' || \
+       ! locale -a 2>/dev/null | grep -qi '^zh_CN\.utf8$'; then
         if sudo -n true 2>/dev/null; then
-            echo "==> apt 安装 manpages-zh ..."
+            echo "==> apt 安装 manpages-zh + 生成 zh_CN.UTF-8 locale ..."
             sudo apt-get update
-            sudo apt-get install -y manpages-zh
+            sudo apt-get install -y manpages-zh locales
+            if ! locale -a 2>/dev/null | grep -qi '^zh_CN\.utf8$'; then
+                sudo sed -i 's/^# zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen
+                sudo locale-gen
+            fi
         else
             echo "⚠️ 无免密 sudo，跳过。请手动执行：" >&2
-            echo "   sudo apt-get update && sudo apt-get install -y manpages-zh" >&2
+            echo "   sudo apt-get update && sudo apt-get install -y manpages-zh locales" >&2
+            echo "   sudo sed -i 's/^# zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen && sudo locale-gen" >&2
             exit 1
         fi
     fi

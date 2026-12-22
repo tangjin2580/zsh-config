@@ -40,7 +40,7 @@ else
     # 只装 shell 体验真正用得上的包；GUI/大块头工具请按需自行安装。
     CORE="zsh fzf lsof curl wget git zsh-autosuggestions zsh-syntax-highlighting"
     # 注意：atuin 不在 Ubuntu 官方源，需单独用官方脚本安装（见下方提示）
-    EXTRA="tealdeer zoxide thefuck manpages-zh"
+    EXTRA="tealdeer zoxide thefuck manpages-zh locales"
     NEED=""
     for pkg in $CORE $EXTRA; do
         if ! dpkg -l "$pkg" 2>/dev/null | grep -q '^ii'; then
