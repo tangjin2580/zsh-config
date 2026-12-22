@@ -129,6 +129,41 @@ mkdir -p "$TDLR_DIR"
 ln -sf "$DOTFILES/tealdeer/config.toml" "$TDLR_DIR/config.toml"
 echo "    tealdeer 配置: $TDLR_DIR/config.toml"
 
+# ── 3.5/6 将 zsh 设为默认登录 shell ─────────────────────────
+# oh-my-zsh 安装时用了 CHSH=no（避免它改写 .zshrc），这里统一处理。
+# 非交互环境可选：export SUDO_PASS=xxx 让 sudo -S 自动输入密码。
+echo ""
+echo "==> 3.5/6 设置 zsh 为默认 shell..."
+ZSH_PATH="$(command -v zsh 2>/dev/null || true)"
+if [ -z "$ZSH_PATH" ]; then
+    echo "    ⚠️ 未找到 zsh，跳过（装好 zsh 后重跑本脚本）"
+elif [ "$(basename "${SHELL:-}")" = "zsh" ]; then
+    echo "    当前默认 shell 已是 zsh（$SHELL），跳过"
+else
+    # chsh 要求目标 shell 登记在 /etc/shells
+    if [ -f /etc/shells ] && ! grep -qxF "$ZSH_PATH" /etc/shells 2>/dev/null; then
+        if printf '%s\n' "${SUDO_PASS:-}" | sudo -S -p "" true 2>/dev/null; then
+            echo "$ZSH_PATH" | sudo -S -p "" tee -a /etc/shells >/dev/null 2>&1
+        else
+            echo "    ⚠️ $ZSH_PATH 不在 /etc/shells 且无 sudo 权限，请手动添加"
+        fi
+    fi
+    CHANGED=0
+    if [ -n "${SUDO_PASS:-}" ]; then
+        printf '%s\n' "$SUDO_PASS" | sudo -S -p "" chsh -s "$ZSH_PATH" "$USER" 2>/dev/null && CHANGED=1
+    elif sudo -n true 2>/dev/null; then
+        sudo -n chsh -s "$ZSH_PATH" "$USER" 2>/dev/null && CHANGED=1
+    elif [ -t 0 ]; then
+        chsh -s "$ZSH_PATH" "$USER" 2>/dev/null && CHANGED=1
+    fi
+    if [ "$CHANGED" = 1 ]; then
+        echo "    ✅ 已将默认 shell 设为 $ZSH_PATH（下次登录生效）"
+    else
+        echo "    ⚠️ 自动设置失败（chsh 需要密码），请手动执行："
+        echo "       chsh -s $ZSH_PATH"
+    fi
+fi
+
 # ── 4/6 启动守护进程 ────────────────────────────────────────
 echo ""
 echo "==> 4/6 启动守护进程..."
