@@ -1,5 +1,6 @@
 # The following lines were added by Docker Desktop to add commands to your PATH.
-export PATH="$PATH:/Users/Mr.li/.docker/bin"
+# 仅当该目录真实存在时才加入（Linux 上无此路径，避免污染 PATH）
+[ -d "$HOME/.docker/bin" ] && export PATH="$PATH:$HOME/.docker/bin"
 # End of Docker Desktop section.
 
 # ~/.zprofile — 登录 shell 环境（PATH / 环境变量的唯一权威来源）
@@ -16,10 +17,13 @@ export HOMEBREW_API_DOMAIN=https://mirrors.ustc.edu.cn/homebrew-bottles/api
 export HOMEBREW_BOTTLE_DOMAIN=https://mirrors.ustc.edu.cn/homebrew-bottles/bottles
 export HOMEBREW_PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
 
-# ── Python 3.10 (python.org 安装器) ─────────────────────────
+# ── Python 3.10 (python.org 安装器, macOS 专属) ─────────────
 # 保留，但排在 Homebrew 之后：`python3` 会解析到 Homebrew 的 3.14。
 # 如需专门使用 3.10，用完整路径或 `python3.10`。
-path+=("/Library/Frameworks/Python.framework/Versions/3.10/bin")
+# 仅 macOS 且目录存在时加入（Linux 无此 framework 路径）。
+if [[ "$(uname)" == "Darwin" && -d "/Library/Frameworks/Python.framework/Versions/3.10/bin" ]]; then
+    path+=("/Library/Frameworks/Python.framework/Versions/3.10/bin")
+fi
 
 # ── 其它用户级 bin ──────────────────────────────────────────
 path=("$HOME/.local/bin" "$HOME/.dotnet" $path)

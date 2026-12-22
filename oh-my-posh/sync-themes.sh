@@ -8,16 +8,18 @@
 #
 # 行为：
 #   1. 通过 GitHub API 取主题文件列表（避免 github.com git clone 被代理拦截）
-#   2. 用 raw.githubusercontent.com 并行下载到 ~/dotfiles/oh-my-posh/themes/
+#   2. 用 raw.githubusercontent.com 并行下载到仓库的 oh-my-posh/themes/
 #   3. 在 ~/.config/oh-my-posh/themes/ 建立软链；已存在的名字跳过，
 #      避免覆盖你自定义的 atomic / catppuccin 等版本。
 set -euo pipefail
 
+# 仓库目录自动探测（脚本所在目录的上一级），兼容 ~/dotfiles 与 ~/zsh-config
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="JanDeDobbeleer/oh-my-posh"
 BRANCH="main"
 API="https://api.github.com/repos/${REPO}/contents/themes?ref=${BRANCH}"
 RAW_BASE="https://raw.githubusercontent.com/${REPO}/${BRANCH}/themes"
-THEME_DIR="$HOME/dotfiles/oh-my-posh/themes"
+THEME_DIR="$REPO_ROOT/oh-my-posh/themes"
 ACTIVE_DIR="$HOME/.config/oh-my-posh/themes"
 INDEX="/tmp/omp-themes.json"
 PARALLEL=8

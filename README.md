@@ -1,6 +1,9 @@
 # Zsh 配置管理
 
-macOS zsh 全套配置，一键恢复开发环境。
+macOS + Linux 双平台 zsh 全套配置，一键恢复开发环境。
+
+> **平台差异**：macOS 用 Homebrew 装依赖；Linux 用 apt（**不装 Homebrew**，规避
+> portable-ruby 从 ghcr.io 下载失败的问题）。脚本自动按 `uname` 分支，无需手动切换。
 
 ## 包含内容
 
@@ -22,13 +25,24 @@ macOS zsh 全套配置，一键恢复开发环境。
 ## 重装系统后恢复
 
 ```bash
+# macOS
 git clone git@github.com:tangjin2580/zsh-config.git ~/dotfiles
 bash ~/dotfiles/install.sh
+
+# Linux（Ubuntu/Debian，clone 到任意目录均可，脚本自动探测）
+git clone git@github.com:tangjin2580/zsh-config.git ~/zsh-config
+bash ~/zsh-config/install.sh
 ```
 
-> 中文 man 手册由 `install-man-zh.sh` 单独负责（从 codeload 拉取
-> man-pages-zh 源码编译安装到 `$(brew --prefix)/share/man/zh_CN`）。
-> 重装时 `install.sh` 第 5 步会自动调用它；也可单独运行：
+> **仓库目录**：`install.sh` 与 `dotfiles` 命令都会自动探测仓库位置
+> （`~/dotfiles` 优先，回退 `~/zsh-config`），clone 到别处也能用。
+> Linux 无免密 sudo 时脚本会打印待装 apt 命令，手动执行一次后重跑即可。
+
+> 中文 man 手册由 `install-man-zh.sh` 单独负责：
+> - macOS：从 codeload 拉取 man-pages-zh 源码编译到 `$(brew --prefix)/share/man/zh_CN`
+> - Linux：apt 安装 `manpages-zh` 到 `/usr/share/man/zh_CN`
+>
+> `install.sh` 最后一步会自动调用；也可单独运行：
 > `bash ~/dotfiles/install-man-zh.sh`（FORCE=1 强制重装）。
 
 ## 日常维护

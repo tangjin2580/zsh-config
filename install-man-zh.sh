@@ -1,33 +1,66 @@
 #!/bin/bash
-# 中文 man 手册安装脚本（上游：github.com/man-pages-zh/manpages-zh）
-# 适用：macOS（Apple Silicon / Intel 通用，依赖 Homebrew）
+# 中文 man 手册安装脚本（跨平台）
+#   - macOS：源码编译 man-pages-zh（上游 github.com/man-pages-zh/manpages-zh）
+#   - Linux：apt 安装 manpages-zh
 #
 # 用法：
 #   bash install-man-zh.sh            # 已安装则跳过，否则安装
-#   FORCE=1 bash install-man-zh.sh    # 强制重新下载、编译、安装
+#   FORCE=1 bash install-man-zh.sh    # 强制重装（Linux 上等价 reinstall）
 #
 # 要点：
-#   - 走 codeload.github.com 下载源码 tarball；你的代理只拦 git clone 智能协议，
-#     放行 tarball，所以这里【不要改成 git clone】，否则会 502。
-#   - 用 CMake 编译，依赖 cmake + opencc（缺失时自动 brew install）。
-#   - 安装到 $PREFIX/share/man/zh_CN（PREFIX 取 brew --prefix）。
-#   - 该仓库源码即 UTF-8，经 opencc -c t2s.json 输出简体，无需手动转码；
-#     macOS 自带 mandoc 渲染 UTF-8，不需要额外装 groff。
 #   - 配套的 cman 命令与 `alias man='cman'` 在 zsh/.zshrc 里（install.sh 会软链）。
+#   - macOS 走 codeload.github.com 下载源码 tarball；你的代理只拦 git clone 智能协议，
+#     放行 tarball，所以【不要改成 git clone】，否则会 502。
+#   - Linux 上 manpages-zh 装到 /usr/share/man/zh_CN，cman() 已自动探测该路径。
 
 set -euo pipefail
 
 FORCE="${FORCE:-0}"
+OS="$(uname)"
 
-# 仅支持 macOS
-if [[ "$(uname)" != "Darwin" ]]; then
-    echo "❌ 该脚本仅支持 macOS" >&2
+# ────────────────────────────────────────────────────────────
+# Linux：apt 安装 manpages-zh
+# ────────────────────────────────────────────────────────────
+if [[ "$OS" == "Linux" ]]; then
+    ZH_DIR="/usr/share/man/zh_CN"
+    if [[ "$FORCE" != "1" ]] && [[ -d "$ZH_DIR" ]] && \
+       find "$ZH_DIR" -name '*.[0-9]*' 2>/dev/null | grep -q .; then
+        COUNT=$(find "$ZH_DIR" -name '*.[0-9]*' 2>/dev/null | wc -l | tr -d ' ')
+        echo "✅ 已安装中文 man 手册（$COUNT 页），跳过。FORCE=1 可强制重装。"
+        exit 0
+    fi
+    if ! dpkg -l manpages-zh 2>/dev/null | grep -q '^ii'; then
+        if sudo -n true 2>/dev/null; then
+            echo "==> apt 安装 manpages-zh ..."
+            sudo apt-get update
+            sudo apt-get install -y manpages-zh
+        else
+            echo "⚠️ 无免密 sudo，跳过。请手动执行：" >&2
+            echo "   sudo apt-get update && sudo apt-get install -y manpages-zh" >&2
+            exit 1
+        fi
+    fi
+    COUNT=$(find "$ZH_DIR" -name '*.[0-9]*' 2>/dev/null | wc -l | tr -d ' ')
+    echo "✅ 安装完成：$COUNT 页中文 man -> $ZH_DIR"
+    echo "   使用：cman ls   （zsh/.zshrc 已配置 cman 与 alias man='cman'）"
+    exit 0
+fi
+
+# ────────────────────────────────────────────────────────────
+# macOS：源码编译 man-pages-zh
+# ────────────────────────────────────────────────────────────
+if [[ "$OS" != "Darwin" ]]; then
+    echo "❌ 不支持的系统: $OS" >&2
     exit 1
 fi
 
 # 取 Homebrew 前缀（Apple Silicon=/opt/homebrew，Intel=/usr/local）
 if command -v brew >/dev/null 2>&1; then
     PREFIX="$(brew --prefix)"
+elif [ -x /opt/homebrew/bin/brew ]; then
+    PREFIX=/opt/homebrew
+elif [ -x /usr/local/bin/brew ]; then
+    PREFIX=/usr/local
 else
     echo "❌ 未找到 Homebrew，请先安装 Homebrew 后再运行本脚本" >&2
     exit 1

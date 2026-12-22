@@ -28,38 +28,45 @@ plugins=(
     extract                 # 解压各种压缩文件
     colored-man-pages       # 彩色 man 文档
     command-not-found       # 未找到命令提示安装
-    brew                    # Homebrew 补全与别名
-    macos                   # macOS 专用命令（pfd/pbcopy 等）
-    copypath                # 复制当前路径到剪贴板
-    copyfile                # 复制文件内容到剪贴板
     dirhistory              # Alt+←→ 导航目录历史
     web-search              # 命令行快速搜索
     sudo                    # 按两次 ESC 自动加 sudo
     docker                  # Docker 别名
     docker-compose          # Docker Compose 别名
 )
+# macOS 专属插件（Linux 上不存在 pbcopy/pbpaste 等，加载会报错）
+if [[ "$(uname)" == "Darwin" ]]; then
+    plugins+=(
+        brew                # Homebrew 补全与别名
+        macos               # macOS 专用命令（pfd/pbcopy 等）
+        copypath            # 复制当前路径到剪贴板
+        copyfile            # 复制文件内容到剪贴板
+    )
+fi
 
 # ==============================
-# Ghostty zsh 补全自动同步
+# Ghostty zsh 补全自动同步（仅 macOS）
 # Ghostty.app 内的补全文件属主是 macports，oh-my-zsh 的 compaudit 会拒绝加载；
 # 每次开 shell 检查内容，把「用户拥有的副本」放到 Homebrew site-functions。
 # 升级 Ghostty 后无需手动复制，新开终端即自动生效。
 # ==============================
-_ghostty_comp_src="/Applications/Ghostty.app/Contents/Resources/zsh/site-functions/_ghostty"
-_ghostty_comp_dst="${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh/site-functions/_ghostty"
-_ghostty_comp_ok=0
-if [[ -f "$_ghostty_comp_src" ]]; then
-    if [[ -f "$_ghostty_comp_dst" && ! -L "$_ghostty_comp_dst" ]] \
-        && cmp -s "$_ghostty_comp_src" "$_ghostty_comp_dst"; then
-        _ghostty_comp_ok=1
+if [[ "$(uname)" == "Darwin" ]]; then
+    _ghostty_comp_src="/Applications/Ghostty.app/Contents/Resources/zsh/site-functions/_ghostty"
+    _ghostty_comp_dst="${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh/site-functions/_ghostty"
+    _ghostty_comp_ok=0
+    if [[ -f "$_ghostty_comp_src" ]]; then
+        if [[ -f "$_ghostty_comp_dst" && ! -L "$_ghostty_comp_dst" ]] \
+            && cmp -s "$_ghostty_comp_src" "$_ghostty_comp_dst"; then
+            _ghostty_comp_ok=1
+        fi
+        if (( ! _ghostty_comp_ok )); then
+            # 先删掉可能存在的旧符号链接，避免 install 跟随链接覆盖 App 内文件
+            rm -f "$_ghostty_comp_dst"
+            install -m 644 "$_ghostty_comp_src" "$_ghostty_comp_dst" 2>/dev/null
+        fi
     fi
-    if (( ! _ghostty_comp_ok )); then
-        # 先删掉可能存在的旧符号链接，避免 install 跟随链接覆盖 App 内文件
-        rm -f "$_ghostty_comp_dst"
-        install -m 644 "$_ghostty_comp_src" "$_ghostty_comp_dst" 2>/dev/null
-    fi
+    unset _ghostty_comp_src _ghostty_comp_dst _ghostty_comp_ok
 fi
-unset _ghostty_comp_src _ghostty_comp_dst _ghostty_comp_ok
 
 source "$ZSH/oh-my-zsh.sh"
 
@@ -67,15 +74,20 @@ source "$ZSH/oh-my-zsh.sh"
 # 基本设置
 # ==============================
 export LANG=en_US.UTF-8
-export CLICOLOR=1
-export LSCOLORS=ExGxFxdaCxDaDahbadeche
+# ls 颜色：macOS 用 BSD 的 LSCOLORS，Linux 用 GNU 的 LS_COLORS
+if [[ "$(uname)" == "Darwin" ]]; then
+    export CLICOLOR=1
+    export LSCOLORS=ExGxFxdaCxDaDahbadeche
+else
+    export LS_COLORS='di=34:ln=36:so=35:pi=33:ex=32:bd=34;46:cd=34;43:su=30;41:sg=30;43:tw=30;42:ow=30;43'
+fi
 
 # ==============================
 # oh-my-posh 主题（standalone 安装：二进制在 ~/.local/bin，主题在 ~/.config/oh-my-posh）
 # 不再依赖 brew --prefix（brew 版已卸载，避免版本混乱）
 # ==============================
 if command -v oh-my-posh >/dev/null 2>&1; then
-    OMP_CONFIG="${OH_MY_POSH_CONFIG:-$HOME/.config/oh-my-posh/themes/catppuccin.omp.json}"
+    OMP_CONFIG="${OH_MY_POSH_CONFIG:-$HOME/.config/oh-my-posh/themes/if_tea.omp.json}"
     if [[ -f "$OMP_CONFIG" ]]; then
         eval "$(oh-my-posh init zsh --config "$OMP_CONFIG")"
     fi
@@ -83,11 +95,21 @@ fi
 
 # ==============================
 # 插件：语法高亮 & 自动建议（须在 atuin 之前加载）
+# macOS: $HOMEBREW_PREFIX/share；Linux apt: /usr/share/zsh/...
 # ==============================
-[ -s $HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && \
-    source $HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-[ -s $HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] && \
-    source $HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+for _sh_dir in "${HOMEBREW_PREFIX:-/nonexistent}/share" "/usr/share/zsh"; do
+    if [ -s "$_sh_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]; then
+        source "$_sh_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+        break
+    fi
+done
+for _as_dir in "${HOMEBREW_PREFIX:-/nonexistent}/share" "/usr/share/zsh"; do
+    if [ -s "$_as_dir/zsh-autosuggestions/zsh-autosuggestions.zsh" ]; then
+        source "$_as_dir/zsh-autosuggestions/zsh-autosuggestions.zsh"
+        break
+    fi
+done
+unset _sh_dir _as_dir
 
 # ==============================
 # Atuin 历史命令（仅 Ctrl+R 触发，不占用 ↑↓）
@@ -123,13 +145,16 @@ alias ip='curl -s https://ifconfig.me && echo'
 # dotfiles 管理命令
 # ==============================
 dotfiles() {
+    # 仓库目录自动探测：~/dotfiles（macOS 约定）或 ~/zsh-config（Linux 常见）
+    local repo="$HOME/dotfiles"
+    [[ -d "$repo/.git" ]] || repo="$HOME/zsh-config"
     case "${1:-}" in
-        push)   cd ~/dotfiles && git add -A && git commit -m "${2:-update}" && git push ;;
-        pull)   cd ~/dotfiles && git pull ;;
-        edit)   ${EDITOR:-vim} ~/dotfiles/zsh/.zshrc ;;
-        status) cd ~/dotfiles && git status ;;
-        log)    cd ~/dotfiles && git log --oneline -10 ;;
-        *)      echo "用法: dotfiles {push|pull|edit|status|log} [commit信息]" ;;
+        push)   cd "$repo" && git add -A && git commit -m "${2:-update}" && git push ;;
+        pull)   cd "$repo" && git pull ;;
+        edit)   ${EDITOR:-vim} "$repo/zsh/.zshrc" ;;
+        status) cd "$repo" && git status ;;
+        log)    cd "$repo" && git log --oneline -10 ;;
+        *)      echo "用法: dotfiles {push|pull|edit|status|log} [commit信息]  (仓库: $repo)" ;;
     esac
 }
 # ==============================
@@ -244,13 +269,17 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 # 想让 `man` 默认显示中文，可保持下方 alias man='cman'。
 # ==============================
 cman() {
-    local mp=""
+    local mp="" zh_locale="zh_CN.UTF-8"
     # 中文 man 目录（存在才加入，避免无效路径）
-    [ -d "$HOMEBREW_PREFIX/share/man/zh_CN" ] && mp="$HOMEBREW_PREFIX/share/man/zh_CN"
+    [ -d "${HOMEBREW_PREFIX:-}/share/man/zh_CN" ] && mp="${HOMEBREW_PREFIX}/share/man/zh_CN"
     [ -d /usr/share/man/zh_CN ] && mp="${mp:+$mp:}/usr/share/man/zh_CN"
     # Homebrew 命令（git/node 等）的英文 man 页，存在也一并加入
-    [ -d "$HOMEBREW_PREFIX/share/man" ] && mp="${mp:+$mp:}$HOMEBREW_PREFIX/share/man"
-    LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 \
+    [ -d "${HOMEBREW_PREFIX:-}/share/man" ] && mp="${mp:+$mp:}${HOMEBREW_PREFIX}/share/man"
+    # Linux 常未生成 zh_CN.UTF-8 locale，回退到 C.UTF-8 避免告警
+    if ! locale -a 2>/dev/null | grep -qi '^zh_CN\.utf8$'; then
+        zh_locale="C.UTF-8"
+    fi
+    LANG="$zh_locale" LC_ALL="$zh_locale" \
     MANPATH="${mp:+$mp:}" \
     command man "$@"
 }
