@@ -55,7 +55,7 @@ else
             sudo apt-get install -y $NEED
         else
             echo "    ⚠️ 无免密 sudo，跳过系统包安装。请先手动执行："
-            echo "       sudo apt-get update && sudo apt-get install -y$NEED"
+            echo "       sudo apt-get update && sudo apt-get install -y $NEED"
             echo "    （装完重新运行本脚本即可自动跳过已装包）"
         fi
     else

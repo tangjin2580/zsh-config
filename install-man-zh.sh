@@ -23,12 +23,7 @@ OS="$(uname)"
 # ────────────────────────────────────────────────────────────
 if [[ "$OS" == "Linux" ]]; then
     ZH_DIR="/usr/share/man/zh_CN"
-    if [[ "$FORCE" != "1" ]] && [[ -d "$ZH_DIR" ]] && \
-       find "$ZH_DIR" -name '*.[0-9]*' 2>/dev/null | grep -q .; then
-        COUNT=$(find "$ZH_DIR" -name '*.[0-9]*' 2>/dev/null | wc -l | tr -d ' ')
-        echo "✅ 已安装中文 man 手册（$COUNT 页），跳过。FORCE=1 可强制重装。"
-        exit 0
-    fi
+    # 以 dpkg 是否安装 manpages-zh 为准（目录存在可能是系统自带其他语言页）
     if ! dpkg -l manpages-zh 2>/dev/null | grep -q '^ii'; then
         if sudo -n true 2>/dev/null; then
             echo "==> apt 安装 manpages-zh ..."
